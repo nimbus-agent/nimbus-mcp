@@ -18,6 +18,12 @@ first, and keep the gateway configured the way you normally use it (the `mcp-ser
 talks to your existing local index). Start the gateway with `nimbus start`: the MCP server comes up
 without it, but its tool calls then return an error asking you to start it.
 
+The desktop app (v12.5.0 or later, the first release that published it) counts as an install: it bundles the gateway and the `nimbus` CLI and puts `nimbus` on
+your `PATH` (on Windows in `%LOCALAPPDATA%\Programs\Nimbus`, which is not one of the fallback
+directories below, so a client that spawns this launcher without your shell's `PATH` needs `NIMBUS_BIN`
+set to that `nimbus.exe`; on macOS it links `~/.local/bin/nimbus`, and on Linux the package owns
+`/usr/local/bin/nimbus`, both searched below).
+
 ## Scope
 
 Finding the binary, spawning it with stdio inherited, and staying in the process tree only long
