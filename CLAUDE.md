@@ -12,6 +12,9 @@ then passes stdio straight through.
 tools: nine read-only index tools (`INDEX_TOOL_SPECS`) plus twelve agent-classified ones
 (`AGENT_CLASSIFIED_TOOL_SPECS` — the eleven `AGENT_TOOL_SPECS` entries plus `peekWhy`).
 This package only knows how to *find* the binary — never how to run the gateway.
+The server also registers seven opt-in capture and proposal tools (`CAPTURE_TOOL_SPECS`,
+`packages/cli/src/mcp/capture-tools.ts`), but only when the gateway's `[mcp_sink]` is enabled; they are
+not part of the 21.
 Re-derive those numbers from `packages/cli/src/mcp/adapter.ts` before restating them.
 `adapter.test.ts` pins the total (21), the nine index-tool names and the agent-classified
 count (12), but nothing pins prose: this file said "six index tools" long after the list
