@@ -58,8 +58,8 @@ nimbus agent install claude-code   # or: codex, cursor, vscode
 
 What each kit writes is in [Agent kits](https://nimbus-agent.dev/user-guide/agent-kits/).
 
-**Through this launcher**, when your client starts servers without your shell's `PATH`, or is not one
-of those four.
+**Through this launcher**, when your client cannot find `nimbus` on its `PATH`, or is not one of those
+four. It needs Node's `npx`.
 
 Claude Code:
 
@@ -99,6 +99,25 @@ VS Code (`.vscode/mcp.json`) names the top-level key `servers`:
   }
 }
 ```
+
+**If the client reports that `npx` or `node` was not found,** it was started without your shell's
+`PATH`, which is common for desktop apps on macOS when Node comes from a version manager such as nvm.
+Run `command -v npx` in a terminal, use that full path as `command`, and put its directory in `PATH`,
+because `npx` and this launcher both look up `node` there:
+
+```json
+{
+  "mcpServers": {
+    "nimbus": {
+      "command": "/absolute/path/to/node/bin/npx",
+      "args": ["-y", "@nimbus-dev/mcp"],
+      "env": { "PATH": "/absolute/path/to/node/bin:/usr/bin:/bin" }
+    }
+  }
+}
+```
+
+The same two changes work for a global `nimbus-mcp` install, with the path from `command -v nimbus-mcp`.
 
 `npx` needs no install. To install the launcher globally instead, run `npm install -g @nimbus-dev/mcp`
 and use `nimbus-mcp` as the command.
