@@ -44,18 +44,36 @@ it does not:
   supply-chain boundary rather than a style preference — adding a runtime dependency here is a
   deliberate decision, not a convenience call.
 
-## Install
-
-Run it directly, without a global install, from your MCP client's config (see below), or install it
-explicitly:
-
-```bash
-npm install -g @nimbus-dev/mcp
-```
-
 ## Quickstart
 
-Add `nimbus-mcp` as a command in your MCP client's server configuration, for example:
+With Nimbus installed and running (`nimbus start`), connect your agent with one command.
+
+**From Nimbus itself (recommended).** `nimbus agent install` writes the MCP server entry into the
+agent's own configuration, plus steering where the agent supports it. It shows every change and asks
+before writing:
+
+```bash
+nimbus agent install claude-code   # or: codex, cursor, vscode
+```
+
+What each kit writes is in [Agent kits](https://nimbus-agent.dev/user-guide/agent-kits/).
+
+**Through this launcher**, when your client cannot find `nimbus` on its `PATH`, or is not one of those
+four. It needs Node's `npx`.
+
+Claude Code:
+
+```bash
+claude mcp add --scope user nimbus -- npx -y @nimbus-dev/mcp
+```
+
+Codex:
+
+```bash
+codex mcp add nimbus -- npx -y @nimbus-dev/mcp
+```
+
+Cursor (`~/.cursor/mcp.json`), Claude Desktop and most other clients:
 
 ```json
 {
@@ -67,6 +85,42 @@ Add `nimbus-mcp` as a command in your MCP client's server configuration, for exa
   }
 }
 ```
+
+VS Code (`.vscode/mcp.json`) names the top-level key `servers`:
+
+```json
+{
+  "servers": {
+    "nimbus": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@nimbus-dev/mcp"]
+    }
+  }
+}
+```
+
+**If the client reports that `npx` or `node` was not found,** it was started without your shell's
+`PATH`, which is common for desktop apps on macOS when Node comes from a version manager such as nvm.
+Run `command -v npx` in a terminal, use that full path as `command`, and put its directory in `PATH`,
+because `npx` and this launcher both look up `node` there:
+
+```json
+{
+  "mcpServers": {
+    "nimbus": {
+      "command": "/absolute/path/to/node/bin/npx",
+      "args": ["-y", "@nimbus-dev/mcp"],
+      "env": { "PATH": "/absolute/path/to/node/bin:/usr/bin:/bin" }
+    }
+  }
+}
+```
+
+The same two changes work for a global `nimbus-mcp` install, with the path from `command -v nimbus-mcp`.
+
+`npx` needs no install. To install the launcher globally instead, run `npm install -g @nimbus-dev/mcp`
+and use `nimbus-mcp` as the command.
 
 Clients that install from the [MCP Registry](https://registry.modelcontextprotocol.io) can find this
 server listed as `io.github.nimbus-agent/nimbus`.
