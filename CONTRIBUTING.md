@@ -91,8 +91,11 @@ distribution channel — open an issue in this repo instead. Vulnerabilities go 
   run until a build has happened.
 - CI and the release run `node scripts/check-bundle.mjs`. It asserts that the built bin
   exits 1 with the "Could not find the Nimbus CLI" message when no binary is resolvable,
-  and that no build-machine path is baked into `dist/index.js`. SonarCloud runs
-  `bun run test:coverage` as a blocking gate.
+  and that `dist/index.js` contains no `file:///` address. It does not look for other forms
+  of a build machine's path. SonarCloud runs `bun run test:coverage` as a blocking gate.
+- On Linux and macOS that script fails on a computer with `nimbus` in `/usr/local/bin` or
+  another fixed folder from `src/resolve-binary.ts`, because it cannot hide those folders.
+  Leave the script to CI there, or run it in a container.
 
 ## Updating dependencies
 
