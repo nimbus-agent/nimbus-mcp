@@ -41,6 +41,7 @@ jobs:
             objects.githubusercontent.com:443
             release-assets.githubusercontent.com:443
             registry.npmjs.org:443
+            nodejs.org:443
             bun.sh:443
             sonarcloud.io:443
             api.sonarcloud.io:443
@@ -63,6 +64,12 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+
+      # A test starts `node`: the same version as in ci.yml.
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
 
       - name: Coverage (lcov for Sonar)
         run: bun run test:coverage

@@ -6,6 +6,8 @@ Thanks for helping improve the Nimbus MCP launcher!
 
 - [Bun](https://bun.sh), at the release pinned in [`.bun-version`](./.bun-version) — CI
   installs the same one
+- [Node.js](https://nodejs.org) 22 or newer. The published package runs on Node, and a test
+  and the bundle check start it
 
 ## Setup
 
