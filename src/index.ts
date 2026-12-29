@@ -38,7 +38,10 @@ function failedToStart(message: string): never {
  */
 let child: ReturnType<typeof spawn>;
 try {
-  child = spawn(resolution.path, ["mcp-server", "--stdio"], { stdio: "inherit" });
+  // The launcher's own arguments go through unread, so `--agent <name>` in a client's entry works.
+  child = spawn(resolution.path, ["mcp-server", "--stdio", ...process.argv.slice(2)], {
+    stdio: "inherit",
+  });
 } catch (err) {
   failedToStart(err instanceof Error ? err.message : String(err));
 }

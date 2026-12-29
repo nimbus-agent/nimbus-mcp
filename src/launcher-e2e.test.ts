@@ -121,8 +121,8 @@ function unusableNimbus(): string {
  * `CANDIDATE_DIRS` entirely, which is what keeps these independent of whether the machine running
  * them has Nimbus installed.
  */
-function runLauncher(nimbusBin: string): Promise<CapturedRun> {
-  return runCaptured([process.execPath, LAUNCHER], {
+function runLauncher(nimbusBin: string, args: string[] = []): Promise<CapturedRun> {
+  return runCaptured([process.execPath, LAUNCHER, ...args], {
     cwd: tmpdir(),
     env: { ...process.env, NIMBUS_BIN: nimbusBin },
   });
@@ -138,6 +138,16 @@ test(
     expect(stdout).toContain("FAKE-NIMBUS");
     expect(stdout).toContain("mcp-server --stdio");
     expect(stderr).toBe("");
+    expect(code).toBe(0);
+  },
+  E2E_TIMEOUT_MS,
+);
+
+test(
+  "the launcher's own arguments follow `--stdio`, so `--agent <name>` reaches the server",
+  async () => {
+    const { code, stdout } = await runLauncher(await fakeNimbus(0), ["--agent", "claude-desktop"]);
+    expect(stdout.trim()).toBe("FAKE-NIMBUS mcp-server --stdio --agent claude-desktop");
     expect(code).toBe(0);
   },
   E2E_TIMEOUT_MS,

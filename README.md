@@ -100,6 +100,11 @@ VS Code (`.vscode/mcp.json`) names the top-level key `servers`:
 }
 ```
 
+Arguments after the package name are handed to `nimbus mcp-server --stdio` unchanged. For example,
+`npx -y @nimbus-dev/mcp --agent claude-desktop` labels what that agent captures or proposes, so you
+can tell your agents apart in `nimbus captures`. The label is whatever the entry says, not proof of
+who is asking.
+
 **If the client reports that `npx` or `node` was not found,** it was started without your shell's
 `PATH`, which is common for desktop apps on macOS when Node comes from a version manager such as nvm.
 Run `command -v npx` in a terminal, use that full path as `command`, and put its directory in `PATH`,
