@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/nimbus-agent/nimbus-mcp/compare/mcp-v0.4.1...mcp-v0.4.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* pass the launcher's arguments on, so --agent &lt;name&gt; labels the agent ([#37](https://github.com/nimbus-agent/nimbus-mcp/issues/37)) ([cdc19c0](https://github.com/nimbus-agent/nimbus-mcp/commit/cdc19c035d858454087f833e90b749dc97bd3892))
+
 ## [0.4.1](https://github.com/nimbus-agent/nimbus-mcp/compare/mcp-v0.4.0...mcp-v0.4.1) (2026-08-25)
 
 
