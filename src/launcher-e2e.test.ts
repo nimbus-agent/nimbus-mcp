@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -189,6 +189,28 @@ test(
     // exactly the "user gets a Node stack trace instead of the fix" outcome they exist to stop.
     expect(stderr).not.toContain("\n    at ");
     expect(stdout).toBe("");
+  },
+  E2E_TIMEOUT_MS,
+);
+
+test.skipIf(IS_WINDOWS)(
+  "PATH skips directories and non-executable files",
+  async () => {
+    const directory = tempDir();
+    mkdirSync(join(directory, "nimbus"));
+    const unusable = unusableNimbus();
+    const executable = await fakeNimbus(0);
+    const { code, stdout, stderr } = await runCaptured([process.execPath, LAUNCHER], {
+      cwd: tmpdir(),
+      env: {
+        ...process.env,
+        NIMBUS_BIN: "",
+        PATH: [directory, join(unusable, ".."), join(executable, "..")].join(":"),
+      },
+    });
+    expect(code).toBe(0);
+    expect(stdout).toContain("FAKE-NIMBUS mcp-server --stdio");
+    expect(stderr).toBe("");
   },
   E2E_TIMEOUT_MS,
 );

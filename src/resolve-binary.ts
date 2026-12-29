@@ -23,6 +23,7 @@ export interface ResolveInput {
   readonly platform: Platform;
   readonly home: string;
   readonly exists: (path: string) => boolean;
+  readonly isRunnable?: (path: string) => boolean;
 }
 
 function binName(platform: Platform): string {
@@ -114,16 +115,17 @@ export function resolveNimbusBinary(input: ResolveInput): Resolution {
       : { kind: "bad-override", path: override };
   }
 
+  const isRunnable = input.isRunnable ?? input.exists;
   const sep = input.platform === "win32" ? ";" : ":";
   for (const dir of (input.env["PATH"] ?? "").split(sep)) {
     if (dir.length === 0) continue;
     const candidate = join(input.platform, dir, name);
-    if (input.exists(candidate)) return { kind: "found", path: candidate, via: "PATH" };
+    if (isRunnable(candidate)) return { kind: "found", path: candidate, via: "PATH" };
   }
 
   for (const dir of CANDIDATE_DIRS(input.platform, input.home, input.env)) {
     const candidate = join(input.platform, dir, name);
-    if (input.exists(candidate)) return { kind: "found", path: candidate, via: "install-dir" };
+    if (isRunnable(candidate)) return { kind: "found", path: candidate, via: "install-dir" };
   }
 
   return { kind: "not-found" };

@@ -1,15 +1,26 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { accessSync, constants, existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { childExitCode } from "./exit-status.ts";
 import { explain, type Platform, resolveNimbusBinary } from "./resolve-binary.ts";
+
+function isRunnable(path: string): boolean {
+  try {
+    if (!statSync(path).isFile()) return false;
+    if (process.platform !== "win32") accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const resolution = resolveNimbusBinary({
   env: process.env,
   platform: process.platform as Platform,
   home: homedir(),
   exists: existsSync,
+  isRunnable,
 });
 
 if (resolution.kind !== "found") {

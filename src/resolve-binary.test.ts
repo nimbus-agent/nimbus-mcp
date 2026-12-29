@@ -246,3 +246,21 @@ test("a not-found is explained as a missing install, not as a bad override", () 
   // printing it would send the user off to correct an env var they never set.
   expect(message).not.toContain("is set to");
 });
+
+test("automatic discovery skips a path that exists but cannot run", () => {
+  const input = {
+    env: { PATH: "/first:/second" },
+    platform: "linux" as const,
+    home: "/home/u",
+    exists: () => true,
+    isRunnable: (path: string) => path === "/second/nimbus",
+  };
+  expect(resolveNimbusBinary(input)).toEqual({
+    kind: "found",
+    path: "/second/nimbus",
+    via: "PATH",
+  });
+  expect(
+    resolveNimbusBinary({ ...input, env: { ...input.env, NIMBUS_BIN: "/first/nimbus" } }),
+  ).toEqual({ kind: "found", path: "/first/nimbus", via: "NIMBUS_BIN" });
+});
