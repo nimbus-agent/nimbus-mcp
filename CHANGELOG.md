@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/nimbus-agent/nimbus-mcp/compare/mcp-v0.4.2...mcp-v0.4.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* pass stop signals on, so the server does not outlive the launcher ([#42](https://github.com/nimbus-agent/nimbus-mcp/issues/42)) ([f116470](https://github.com/nimbus-agent/nimbus-mcp/commit/f116470c5bb1b67ebd4ec155037fee5fff07eaa3))
+
 ## [0.4.2](https://github.com/nimbus-agent/nimbus-mcp/compare/mcp-v0.4.1...mcp-v0.4.2) (2026-12-29)
 
 
