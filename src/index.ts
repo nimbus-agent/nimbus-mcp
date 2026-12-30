@@ -46,6 +46,21 @@ try {
   failedToStart(err instanceof Error ? err.message : String(err));
 }
 
+/**
+ * A client stops or restarts a server with a signal to the process IT started, which is this one.
+ * The default would end the launcher alone and leave the server running, holding its connection to
+ * the gateway.
+ *
+ * Passed on, never acted on here: a handler replaces the default "die on this signal", and the
+ * `exit` listener below ends the launcher with the child's own status once the child has gone. A
+ * signal that comes after that finds no child, and `kill` then only answers `false`.
+ */
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
+  process.on(signal, () => {
+    child.kill(signal);
+  });
+}
+
 child.on("exit", (code, signal) => {
   process.exit(childExitCode(code, signal));
 });
