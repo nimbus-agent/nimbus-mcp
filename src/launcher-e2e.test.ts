@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -189,6 +189,100 @@ test(
     // exactly the "user gets a Node stack trace instead of the fix" outcome they exist to stop.
     expect(stderr).not.toContain("\n    at ");
     expect(stdout).toBe("");
+  },
+  E2E_TIMEOUT_MS,
+);
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitUntil(condition: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + E2E_TIMEOUT_MS / 3;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting until ${what}`);
+    await Bun.sleep(20);
+  }
+}
+
+/**
+ * A stand-in server that runs until it is stopped. `exec` keeps the script's pid, so the pid in
+ * the file is the one the launcher signals. Written beside the target and renamed: a file that
+ * exists is then complete.
+ */
+function longRunningNimbus(body: string): { readonly path: string; readonly pidFile: string } {
+  const dir = tempDir();
+  const path = join(dir, "nimbus");
+  const pidFile = join(dir, "pid");
+  writeFileSync(path, `#!/bin/sh\n${body.replaceAll("PIDFILE", pidFile)}\n`);
+  chmodSync(path, 0o755);
+  return { path, pidFile };
+}
+
+/** Signals the launcher's pid alone: a whole process group would hide a signal not passed on. */
+async function signalLauncher(
+  server: { readonly path: string; readonly pidFile: string },
+  signal: NodeJS.Signals,
+): Promise<{ code: number; childRunning: boolean; stdout: string }> {
+  const launcher = Bun.spawn([process.execPath, LAUNCHER], {
+    cwd: tmpdir(),
+    env: { ...process.env, NIMBUS_BIN: server.path },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  let childPid = 0;
+  try {
+    await waitUntil(() => existsSync(server.pidFile), "the server has started");
+    childPid = Number(readFileSync(server.pidFile, "utf8").trim());
+    expect(isRunning(childPid)).toBe(true);
+    process.kill(launcher.pid, signal);
+    const code = await launcher.exited;
+    const childRunning = isRunning(childPid);
+    // Only now: a server left behind would hold this pipe open.
+    if (childRunning) process.kill(childPid, "SIGKILL");
+    return { code, childRunning, stdout: await new Response(launcher.stdout).text() };
+  } finally {
+    launcher.kill("SIGKILL");
+    if (childPid > 0 && isRunning(childPid)) process.kill(childPid, "SIGKILL");
+  }
+}
+
+// Windows has no POSIX signals: `kill` there ends a process at once, whatever it listens for.
+for (const [signal, status] of [
+  ["SIGTERM", 143],
+  ["SIGINT", 130],
+  ["SIGHUP", 129],
+] as const) {
+  test.skipIf(IS_WINDOWS)(
+    `${signal} to the launcher ends the server too, and the exit status says how`,
+    async () => {
+      const server = longRunningNimbus(
+        'echo $$ > "PIDFILE.tmp" && mv "PIDFILE.tmp" "PIDFILE"\nexec sleep 60',
+      );
+      const { code, childRunning, stdout } = await signalLauncher(server, signal);
+      expect(childRunning).toBe(false);
+      expect(code).toBe(status);
+      expect(stdout).toBe("");
+    },
+    E2E_TIMEOUT_MS,
+  );
+}
+
+test.skipIf(IS_WINDOWS)(
+  "a server that closes down cleanly on the signal gives the launcher its own status",
+  async () => {
+    const server = longRunningNimbus(
+      `trap 'kill $!; exit 5' TERM\nsleep 60 &\necho $$ > "PIDFILE.tmp" && mv "PIDFILE.tmp" "PIDFILE"\nwait`,
+    );
+    const { code, childRunning } = await signalLauncher(server, "SIGTERM");
+    expect(childRunning).toBe(false);
+    expect(code).toBe(5);
   },
   E2E_TIMEOUT_MS,
 );
