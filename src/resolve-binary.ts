@@ -85,6 +85,7 @@ export function CANDIDATE_DIRS(
       join(platform, localAppData, "Programs", "Nimbus", "bin"),
       join(platform, scoopUser, "shims"),
       join(platform, scoopGlobal, "shims"),
+      join(platform, localAppData, "Programs", "Nimbus"),
     ];
   }
   if (platform === "darwin") {

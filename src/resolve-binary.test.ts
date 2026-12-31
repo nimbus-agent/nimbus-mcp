@@ -165,6 +165,24 @@ test("the installer directory still wins over a Scoop shim when both exist", () 
   });
 });
 
+test("the Windows desktop install is a fallback after existing channels", () => {
+  const desktop = String.raw`C:\Users\u\AppData\Local\Programs\Nimbus\nimbus.exe`;
+  const installer = String.raw`C:\Users\u\AppData\Local\Programs\Nimbus\bin\nimbus.exe`;
+  const scoop = String.raw`C:\Users\u\scoop\shims\nimbus.exe`;
+  for (const [available, path] of [
+    [[desktop], desktop],
+    [[desktop, scoop], scoop],
+    [[desktop, scoop, installer], installer],
+  ] as const) {
+    const paths: readonly string[] = available;
+    expect(resolveOnWindows((candidate) => paths.includes(candidate))).toEqual({
+      kind: "found",
+      path,
+      via: "install-dir",
+    });
+  }
+});
+
 test("a Homebrew-on-Linux install is found at the shared linuxbrew prefix", () => {
   const got = resolveNimbusBinary({
     env: {},
