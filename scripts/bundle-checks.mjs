@@ -1,8 +1,8 @@
 // The checks on the built bundle. Plain Node, so one script serves every OS and both workflows.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 /**
  * An absolute path in a published bundle is never correct. Running the bundle cannot catch one,
@@ -86,17 +86,56 @@ function checkNotFoundBranch(bundle, nodeBin, timeoutMs) {
 
 /**
  * @param {string} bundle
+ * @param {string} nodeBin
+ * @param {number} timeoutMs
+ */
+function checkFoundBranch(bundle, nodeBin, timeoutMs) {
+  const iso = mkdtempSync(join(tmpdir(), "nimbus-mcp-found-"));
+  try {
+    // Node itself is an executable on every target OS. In this directory its first argument
+    // selects our script: no real Nimbus install, shebang or Windows shell wrapper is needed.
+    writeFileSync(
+      join(iso, "mcp-server"),
+      'process.stdout.write("FAKE-NIMBUS " + JSON.stringify(process.argv.slice(2))); process.exitCode = 7;',
+    );
+    const env = { ...isolatedEnv(process.env, iso), NIMBUS_BIN: nodeBin };
+    const run = spawnSync(nodeBin, [resolve(bundle)], {
+      cwd: iso,
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: timeoutMs,
+    });
+    const code = run.status ?? run.error?.message ?? run.signal;
+    const out = run.stdout ?? "";
+    const failures = [];
+    if (run.status !== 7) {
+      failures.push(`expected exit 7 from the fake Nimbus CLI, got ${code}`);
+    }
+    if (out !== 'FAKE-NIMBUS ["--stdio"]') {
+      failures.push(`expected mcp-server --stdio from the fake CLI on stdout, got: ${out}`);
+    }
+    return { failures, log: `exit=${code}\n${out}${run.stderr ?? ""}` };
+  } finally {
+    rmSync(iso, { recursive: true, force: true });
+  }
+}
+
+/**
+ * @param {string} bundle
  * @param {{ nodeBin?: string, timeoutMs?: number }} [options]
  * @returns {{ failures: string[], log: string }}
  */
 export function checkBundle(bundle, { nodeBin = process.execPath, timeoutMs = 60_000 } = {}) {
-  const smoke = checkNotFoundBranch(bundle, nodeBin, timeoutMs);
+  const missing = checkNotFoundBranch(bundle, nodeBin, timeoutMs);
+  const found = checkFoundBranch(bundle, nodeBin, timeoutMs);
+  const failures = [...missing.failures, ...found.failures];
   const hit = embeddedFileUrls(readFileSync(bundle, "utf8"))[0];
   if (hit !== undefined) {
-    smoke.failures.push(
+    failures.push(
       `${bundle} embeds an absolute build-machine file:// URL: ${hit} -- something reached ` +
         "import.meta.url at module scope and the bundler froze this machine path into the artifact.",
     );
   }
-  return smoke;
+  return { failures, log: `not found: ${missing.log}\nfound: ${found.log}` };
 }

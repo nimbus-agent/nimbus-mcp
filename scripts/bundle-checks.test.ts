@@ -5,12 +5,18 @@ import { join } from "node:path";
 import { checkBundle, embeddedFileUrls, isolatedEnv } from "./bundle-checks.mjs";
 
 /**
- * The bundles here are small stand-ins, run by whatever runtime runs the tests. The real
- * `dist/index.js` under Node is `check-bundle.mjs`, which the workflows run.
+ * These small stand-ins run under Node, the runtime that executes the published bundle.
+ * The workflows run check-bundle.mjs against dist/index.js itself.
  */
 
 const ENTRY = join(import.meta.dir, "check-bundle.mjs");
 const SPAWN_TIMEOUT_MS = 30_000;
+function nodeExecutable(): string {
+  const path = Bun.which("node");
+  if (!path) throw new Error("bundle checks require Node");
+  return path;
+}
+const nodeBin = nodeExecutable();
 
 const tempDirs: string[] = [];
 
@@ -28,14 +34,47 @@ function bundle(source: string): string {
 
 const NOT_FOUND = `process.stderr.write("Could not find the Nimbus CLI."); process.exit(1);`;
 
+function standIn({
+  missing = NOT_FOUND,
+  args = ["mcp-server", "--stdio"],
+  status = "run.status",
+} = {}) {
+  return `
+    if (!process.env.NIMBUS_BIN) { ${missing} }
+    else {
+      const run = require("node:child_process").spawnSync(process.env.NIMBUS_BIN, ${JSON.stringify(args)}, {stdio: "inherit"});
+      process.exitCode = ${status};
+    }`;
+}
+
 function failuresOf(source: string): string[] {
-  return checkBundle(bundle(source), { nodeBin: process.execPath }).failures;
+  return checkBundle(bundle(source), { nodeBin }).failures;
 }
 
 test(
-  "a bundle that takes the not-found branch and embeds no path passes",
+  "a bundle that reports the missing CLI and forwards arguments and status from a found CLI passes",
   () => {
-    expect(failuresOf(NOT_FOUND)).toEqual([]);
+    expect(failuresOf(standIn())).toEqual([]);
+  },
+  SPAWN_TIMEOUT_MS,
+);
+
+test(
+  "a launcher that drops --stdio fails the found check, even though its exit code is correct",
+  () => {
+    const failures = failuresOf(standIn({ args: ["mcp-server"] }));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("mcp-server --stdio");
+  },
+  SPAWN_TIMEOUT_MS,
+);
+
+test(
+  "a launcher that drops the child exit code fails even when it passes the right arguments",
+  () => {
+    const failures = failuresOf(standIn({ status: "0" }));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("expected exit 7");
   },
   SPAWN_TIMEOUT_MS,
 );
@@ -43,7 +82,7 @@ test(
 test(
   "an embedded build-machine file URL fails, even when the bundle runs",
   () => {
-    const failures = failuresOf(`const u = "file:///home/runner/work/x/index.ts";\n${NOT_FOUND}`);
+    const failures = failuresOf(`const u = "file:///home/runner/work/x/index.ts";\n${standIn()}`);
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain("file:///home/runner/work/x/index.ts");
   },
@@ -60,7 +99,7 @@ test("the file URL search finds a Windows drive path too", () => {
 test(
   "a launcher that resolves a binary and exits 0 fails",
   () => {
-    const failures = failuresOf("process.exit(0);");
+    const failures = failuresOf(standIn({ missing: "process.exit(0);" }));
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain("expected exit 1");
   },
@@ -70,7 +109,9 @@ test(
 test(
   "exit 1 without the not-found explanation fails",
   () => {
-    const failures = failuresOf(`process.stderr.write("boom"); process.exit(1);`);
+    const failures = failuresOf(
+      standIn({ missing: `process.stderr.write("boom"); process.exit(1);` }),
+    );
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain("not-found explanation");
   },
@@ -80,12 +121,22 @@ test(
 test(
   "a launcher that never exits fails instead of hanging the job",
   () => {
-    const run = checkBundle(bundle("setInterval(() => {}, 1000);"), {
-      nodeBin: process.execPath,
+    const run = checkBundle(bundle(standIn({ missing: "setInterval(() => {}, 1000);" })), {
+      nodeBin,
       timeoutMs: 1_000,
     });
     expect(run.failures).toHaveLength(1);
     expect(run.failures[0]).toContain("expected exit 1");
+  },
+  SPAWN_TIMEOUT_MS,
+);
+
+test(
+  "a launcher that hangs after resolving a binary also times out",
+  () => {
+    const source = `if (process.env.NIMBUS_BIN) { setInterval(() => {}, 1000); } else { ${NOT_FOUND} }`;
+    const run = checkBundle(bundle(source), { nodeBin, timeoutMs: 1_000 });
+    expect(run.failures.some((failure) => failure.includes("expected exit 7"))).toBe(true);
   },
   SPAWN_TIMEOUT_MS,
 );
